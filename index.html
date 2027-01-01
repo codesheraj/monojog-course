@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="YouTube playlist-কে সাজানো কোর্সে পরিণত করুন, শিখুন মনোযোগ দিয়ে।"
+    />
+    <meta name="theme-color" content="#f5f6f2" />
+    <title>মনোযোগ — নিজের মতো শিখুন</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" href="#" data-action="home" aria-label="মনোযোগ হোম">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M6 16.5 13 23l13-14" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="2" />
+            </svg>
+          </span>
+          <span>মনোযোগ<span class="brand-period">.</span></span>
+        </a>
+
+        <div class="side-label">মেনু</div>
+        <nav class="side-nav" aria-label="প্রধান মেনু">
+          <a class="nav-link active" href="#" data-action="home">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z" /></svg>
+            <span>আমার কোর্স</span>
+          </a>
+          <a class="nav-link" href="#" data-action="add-course">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            <span>কোর্স যোগ করুন</span>
+          </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="focus-card">
+            <span class="focus-icon" aria-hidden="true">✦</span>
+            <p>একবারে একটি ভিডিও।<br />এভাবেই এগিয়ে যাওয়া।</p>
+            <span class="focus-sparkle" aria-hidden="true">✳</span>
+          </div>
+          <div class="sidebar-foot">শেখার সময়টা হোক নিজের।</div>
+        </div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <button class="mobile-menu icon-button" id="menu-toggle" type="button" aria-label="মেনু খুলুন">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
+          <div class="breadcrumb" id="breadcrumb">আমার শেখা <span>/</span> ড্যাশবোর্ড</div>
+          <div class="topbar-right">
+            <span class="today-date" id="today-date"></span>
+            <span class="avatar" aria-label="আপনার প্রোফাইল">শি</span>
+          </div>
+        </header>
+        <div id="app-content" class="content-area"></div>
+      </main>
+    </div>
+
+    <div class="modal-backdrop" id="course-modal" hidden>
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <button class="icon-button modal-close" type="button" data-action="close-modal" aria-label="বন্ধ করুন">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+        <div class="modal-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="m9 6 9 6-9 6V6Z" /><path d="M4 5v14" /></svg>
+        </div>
+        <p class="eyebrow">নতুন করে শুরু</p>
+        <h2 id="modal-title">একটি কোর্স যোগ করুন</h2>
+        <p class="modal-copy">YouTube playlist-এর লিংক দিন। আমরা সেটিকে আপনার জন্য সাজিয়ে রাখব।</p>
+        <form id="course-form">
+          <label for="course-title">কোর্সের নাম <span>(ঐচ্ছিক)</span></label>
+          <input id="course-title" name="title" type="text" maxlength="70" placeholder="যেমন: Python দিয়ে শুরু" />
+          <label for="playlist-url">YouTube playlist লিংক</label>
+          <div class="input-wrap">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3A5 5 0 0 0 13 2.93l-1.72 1.72" /><path d="M14 11a5 5 0 0 0-7.07 0l-3 3A5 5 0 0 0 11 21.07l1.72-1.72" /></svg>
+            <input id="playlist-url" name="playlist" type="url" required placeholder="https://www.youtube.com/playlist?list=..." />
+          </div>
+          <p class="form-error" id="form-error" role="alert"></p>
+          <button class="button button-primary button-full" type="submit">
+            কোর্স তৈরি করুন
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+          </button>
+          <p class="privacy-note"><span aria-hidden="true">⌑</span> আপনার কোর্স শুধু এই ব্রাউজারেই সেভ থাকবে।</p>
+        </form>
+      </section>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
