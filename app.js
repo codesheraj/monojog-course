@@ -262,7 +262,7 @@ function openCourse(courseId) {
         <div class="player-column">
           <div class="player-stage">
             <div class="player-frame">
-              <div id="youtube-player"></div>               <div class="youtube-link-blocker" aria-hidden="true"></div>
+              <div id="youtube-player"></div>               <div class="youtube-link-blocker" aria-hidden="true"></div><div class="youtube-controls-blocker" aria-hidden="true"></div>
               <div class="player-end-overlay" id="player-end-overlay" role="status" hidden>
                 <strong>ভিডিও শেষ</strong>
                 <span>পরের লেসন বেছে নিতে playlist-এর তালিকা ব্যবহার করুন।</span>
