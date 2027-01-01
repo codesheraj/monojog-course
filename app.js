@@ -23,8 +23,11 @@ let activeCourseId = null;
 let player = null;
 let playerReady = false;
 let playbackTimer = null;
+let playbackSaveTimer = null;
 let currentVideoIndex = 0;
 let playlistVideoIds = [];
+let pendingResume = null;
+let requestedResumeIndex = null;
 let focusMode = false;
 let installPrompt = null;
 
@@ -225,7 +228,9 @@ function openCourse(courseId) {
   if (!course) return;
   destroyYouTubePlayer();
   activeCourseId = course.id;
-  currentVideoIndex = 0;
+  pendingResume = getSavedPlayback(course);
+  requestedResumeIndex = null;
+  currentVideoIndex = pendingResume ? pendingResume.videoIndex : 0;
   playlistVideoIds = [];
   focusMode = false;
   document.body.classList.remove("focus-mode");
@@ -262,11 +267,26 @@ function openCourse(courseId) {
             <div class="lesson-list-head"><h2>কোর্সের লেসন</h2><span id="lesson-count">লোড হচ্ছে</span></div>
             <div class="lesson-list" id="lesson-list"><div class="lesson-empty">তোমার playlist থেকে ভিডিওগুলো আনা হচ্ছে...</div></div>
           </div>
-          <div class="learning-tip"><strong>মনোযোগ ধরে রাখো</strong><p>এখানে শুধু তোমার কোর্সের ভিডিও। পরের ভিডিও নিজে বেছে নিয়ে শেখায় ফিরে আসো।</p></div>
+          <div class="learning-tip"><strong>মনোযোগ ধরে রাখো</strong><p>তোমার ভিডিওর অবস্থান এই browser-এ সেভ হয়। পরে কোর্স খুললে আগের জায়গা থেকেই চালু হবে।</p></div>
         </aside>
       </div>
     </section>`;
   loadYouTubePlayer(course.playlistId);
+}
+
+function getSavedPlayback(course) {
+  const playback = course.playback;
+  if (
+    !playback ||
+    typeof playback.videoId !== "string" ||
+    !Number.isInteger(playback.videoIndex) ||
+    playback.videoIndex < 0 ||
+    !Number.isFinite(playback.seconds) ||
+    playback.seconds <= 0
+  ) {
+    return null;
+  }
+  return playback;
 }
 
 function loadYouTubePlayer(playlistId) {
@@ -289,13 +309,23 @@ function loadYouTubePlayer(playlistId) {
           document.querySelectorAll(".player-control, #playback-seek").forEach((control) => {
             control.disabled = false;
           });
-          event.target.loadPlaylist({ list: playlistId, listType: "playlist", index: 0 });
+          event.target.loadPlaylist({
+            list: playlistId,
+            listType: "playlist",
+            index: pendingResume ? pendingResume.videoIndex : 0,
+          });
           window.setTimeout(refreshPlaylist, 900);
           playbackTimer = window.setInterval(updatePlaybackControls, 500);
+          playbackSaveTimer = window.setInterval(() => {
+            if (pendingResume) tryResumePlayback();
+            else savePlaybackPosition();
+          }, 5000);
         },
         onStateChange: (event) => {
           refreshPlaylist();
           updatePlaybackControls(event.data);
+          if (pendingResume) tryResumePlayback();
+          else savePlaybackPosition();
         },
         onError: handlePlayerError,
       },
@@ -317,13 +347,20 @@ function loadYouTubePlayer(playlistId) {
 }
 
 function destroyYouTubePlayer() {
+  savePlaybackPosition();
   if (playbackTimer !== null) {
     window.clearInterval(playbackTimer);
     playbackTimer = null;
   }
+  if (playbackSaveTimer !== null) {
+    window.clearInterval(playbackSaveTimer);
+    playbackSaveTimer = null;
+  }
   if (player) player.destroy();
   player = null;
   playerReady = false;
+  pendingResume = null;
+  requestedResumeIndex = null;
 }
 
 function refreshPlaylist() {
@@ -342,6 +379,54 @@ function refreshPlaylist() {
     renderLessonList();
     updateCurrentLesson();
   }
+}
+
+function savePlaybackPosition() {
+  if (!playerReady || !player || activeCourseId === null || pendingResume) return;
+  const videoData = player.getVideoData();
+  const videoIndex = player.getPlaylistIndex();
+  const seconds = player.getCurrentTime();
+  if (!videoData.video_id || !Number.isInteger(videoIndex) || videoIndex < 0 || seconds <= 0) return;
+
+  const course = courses.find((item) => item.id === activeCourseId);
+  if (!course) return;
+  course.playback = {
+    videoId: videoData.video_id,
+    videoIndex,
+    seconds: Math.floor(seconds),
+  };
+  saveCourses();
+}
+
+function tryResumePlayback() {
+  if (!pendingResume || !playerReady || !player || !playlistVideoIds.length) return;
+  const resumeIndex = playlistVideoIds.indexOf(pendingResume.videoId);
+  if (resumeIndex < 0) {
+    pendingResume = null;
+    requestedResumeIndex = null;
+    showToast("আগের ভিডিওটি playlist-এ নেই। প্রথম ভিডিও থেকে শুরু হচ্ছে।");
+    return;
+  }
+
+  if (player.getPlaylistIndex() !== resumeIndex) {
+    if (requestedResumeIndex !== resumeIndex) {
+      requestedResumeIndex = resumeIndex;
+      player.playVideoAt(resumeIndex);
+    }
+    return;
+  }
+
+  if (player.getVideoData().video_id !== pendingResume.videoId) return;
+  const duration = player.getDuration();
+  if (duration <= 0) return;
+
+  player.seekTo(Math.min(pendingResume.seconds, Math.max(0, duration - 1)), true);
+  currentVideoIndex = resumeIndex;
+  pendingResume = null;
+  requestedResumeIndex = null;
+  renderLessonList();
+  updateCurrentLesson();
+  showToast("আগের জায়গা থেকে চালু হচ্ছে।");
 }
 
 function formatPlayerTime(seconds) {
@@ -435,6 +520,7 @@ function showPlayerError(message) {
 
 function playLesson(index) {
   if (!player || !Number.isInteger(index) || index < 0 || index >= playlistVideoIds.length) return;
+  savePlaybackPosition();
   currentVideoIndex = index;
   player.playVideoAt(index);
   renderLessonList();
@@ -498,6 +584,7 @@ appContent.addEventListener("change", (event) => {
   if (duration > 0) {
     player.seekTo((Number(event.target.value) / 1000) * duration, true);
     updatePlaybackControls();
+    window.setTimeout(savePlaybackPosition, 250);
   }
 });
 
@@ -511,6 +598,10 @@ document.addEventListener("keydown", (event) => {
     sidebar.classList.remove("open");
   }
 });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") savePlaybackPosition();
+});
+window.addEventListener("pagehide", savePlaybackPosition);
 document.querySelector("#menu-toggle").addEventListener("click", () => sidebar.classList.toggle("open"));
 document.querySelector(".brand").addEventListener("click", () => {
   activeCourseId = null;
