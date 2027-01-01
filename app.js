@@ -1,4 +1,13 @@
 const STORAGE_KEY = "monojog-courses-v1";
+const DEFAULT_COURSES = [
+  {
+    id: "shared-grammar-course",
+    playlistId: "PLCu0vqOHR8aozn5mKVs1lGxrwIAmeoVEl",
+    title: "English Grammar Course",
+    completed: [],
+    videoCount: 0,
+  },
+];
 const appContent = document.querySelector("#app-content");
 const modal = document.querySelector("#course-modal");
 const courseForm = document.querySelector("#course-form");
@@ -28,7 +37,7 @@ document.querySelector("#today-date").textContent = new Intl.DateTimeFormat("bn-
 function loadCourses() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(saved)
+    const savedCourses = Array.isArray(saved)
       ? saved.filter((course) =>
           course &&
           typeof course.id === "string" &&
@@ -37,6 +46,12 @@ function loadCourses() {
           Array.isArray(course.completed),
         )
       : [];
+    for (const course of DEFAULT_COURSES) {
+      if (!savedCourses.some((savedCourse) => savedCourse.playlistId === course.playlistId)) {
+        savedCourses.push({ ...course, completed: [] });
+      }
+    }
+    return savedCourses;
   } catch (error) {
     console.error("Could not load saved courses.", error);
     return [];
