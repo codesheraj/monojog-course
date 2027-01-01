@@ -1,13 +1,5 @@
 const STORAGE_KEY = "monojog-courses-v1";
-const DEFAULT_COURSES = [
-  {
-    id: "shared-grammar-course",
-    playlistId: "PLCu0vqOHR8aozn5mKVs1lGxrwIAmeoVEl",
-    title: "English Grammar Course",
-    completed: [],
-    videoCount: 0,
-  },
-];
+const LEGACY_DEFAULT_COURSE_ID = "shared-grammar-course";
 const appContent = document.querySelector("#app-content");
 const modal = document.querySelector("#course-modal");
 const courseForm = document.querySelector("#course-form");
@@ -55,16 +47,12 @@ function loadCourses() {
       ? saved.filter((course) =>
           course &&
           typeof course.id === "string" &&
+          course.id !== LEGACY_DEFAULT_COURSE_ID &&
           typeof course.title === "string" &&
           typeof course.playlistId === "string" &&
           Array.isArray(course.completed),
         )
       : [];
-    for (const course of DEFAULT_COURSES) {
-      if (!savedCourses.some((savedCourse) => savedCourse.playlistId === course.playlistId)) {
-        savedCourses.push({ ...course, completed: [] });
-      }
-    }
     return savedCourses;
   } catch (error) {
     console.error("Could not load saved courses.", error);
@@ -163,7 +151,7 @@ function renderDashboard() {
               <div>
                 <span class="empty-illustration"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H20v17H7.5A2.5 2.5 0 0 0 5 21V4.5Z" /><path d="M5 5v16m5-15h6" /><path d="m13 10 4 2.5-4 2.5v-5Z" /></svg></span>
                 <h3>তোমার শেখার জায়গাটা খালি</h3>
-                <p>প্রথম YouTube playlist যোগ করো। ভিডিও দেখো, অগ্রগতি রাখো—বাকি distraction থাকুক বাইরে।</p>
+                <p>Google দিয়ে sign in করে প্রথম YouTube playlist যোগ করো। ভিডিও দেখো, অগ্রগতি রাখো—বাকি distraction থাকুক বাইরে।</p>
                 <button class="button button-primary" type="button" data-action="add-course">প্রথম কোর্স যোগ করো</button>
               </div>
             </div>`
@@ -200,6 +188,12 @@ function renderCourseCard(course, index) {
 }
 
 function openModal() {
+  if (!currentUser || !cloudSyncReady) {
+    showToast(currentUser
+      ? "Course যোগ করার আগে Firebase online sync চালু হতে হবে।"
+      : "Course যোগ করতে আগে Google দিয়ে sign in করুন।");
+    return;
+  }
   modal.hidden = false;
   formError.textContent = "";
   titleInput.focus();
@@ -213,6 +207,11 @@ function closeModal() {
 
 function createCourse(event) {
   event.preventDefault();
+  if (!currentUser || !cloudSyncReady) {
+    closeModal();
+    showToast("Course যোগ করতে Google sign-in ও online sync চালু করুন।");
+    return;
+  }
   const playlistId = getPlaylistId(playlistInput.value);
   if (!playlistId) {
     formError.textContent = "সঠিক YouTube playlist লিংক দিন। লিংকে list= আইডি থাকতে হবে।";
@@ -262,7 +261,13 @@ function openCourse(courseId) {
       <div class="lesson-layout">
         <div class="player-column">
           <div class="player-stage">
-            <div class="player-frame"><div id="youtube-player"></div></div>
+            <div class="player-frame">
+              <div id="youtube-player"></div>
+              <div class="player-end-overlay" id="player-end-overlay" role="status" hidden>
+                <strong>ভিডিও শেষ</strong>
+                <span>পরের লেসন বেছে নিতে playlist-এর তালিকা ব্যবহার করুন।</span>
+              </div>
+            </div>
             <div class="custom-controls" role="group" aria-label="ভিডিও নিয়ন্ত্রণ">
               <button class="player-control" id="playback-toggle" type="button" data-action="toggle-playback" aria-label="ভিডিও চালান" disabled>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7V5Z" /></svg>
@@ -345,6 +350,15 @@ function loadYouTubePlayer(playlistId) {
         },
         onStateChange: (event) => {
           refreshPlaylist();
+          if (event.data === window.YT.PlayerState.ENDED) {
+            setPlayerEndOverlay(true);
+            player.stopVideo();
+            updatePlaybackControls(event.data);
+            return;
+          }
+          if (event.data === window.YT.PlayerState.BUFFERING || event.data === window.YT.PlayerState.PLAYING) {
+            setPlayerEndOverlay(false);
+          }
           updatePlaybackControls(event.data);
           if (pendingResume) tryResumePlayback();
           else savePlaybackPosition();
@@ -540,6 +554,11 @@ function showPlayerError(message) {
   }
 }
 
+function setPlayerEndOverlay(isVisible) {
+  const overlay = document.querySelector("#player-end-overlay");
+  if (overlay) overlay.hidden = !isVisible;
+}
+
 function playLesson(index) {
   if (!player || !Number.isInteger(index) || index < 0 || index >= playlistVideoIds.length) return;
   savePlaybackPosition();
@@ -660,7 +679,9 @@ async function handleAuthStateChange(user) {
   try {
     const snapshot = await firestore.collection("users").doc(user.uid).collection("courses").get();
     if (!currentUser || currentUser.uid !== user.uid) return;
-    const cloudCourses = snapshot.docs.map((document) => ({
+    const legacyDefault = snapshot.docs.find((document) => document.id === LEGACY_DEFAULT_COURSE_ID);
+    if (legacyDefault) await legacyDefault.ref.delete();
+    const cloudCourses = snapshot.docs.filter((document) => document.id !== LEGACY_DEFAULT_COURSE_ID).map((document) => ({
       ...document.data(),
       id: document.id,
     }));
