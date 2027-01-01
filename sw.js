@@ -1,9 +1,9 @@
-const CACHE_NAME = "monojog-app-shell-v10";
+const CACHE_NAME = "monojog-app-shell-v11";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
-  "./app.js?v=10",
+  "./app.js?v=11",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",
