@@ -62,11 +62,14 @@
           </button>
           <div class="breadcrumb" id="breadcrumb">আমার শেখা <span>/</span> ড্যাশবোর্ড</div>
           <div class="topbar-right">
+            <span class="cloud-status" id="cloud-status" role="status" aria-live="polite">এই browser-এ সেভ</span>
+            <span class="account-email" id="account-email" hidden></span>
+            <button class="button auth-button" id="sign-in-button" type="button" data-action="sign-in">Google দিয়ে সাইন ইন</button>
+            <button class="button auth-button" id="sign-out-button" type="button" data-action="sign-out" hidden>সাইন আউট</button>
             <button class="icon-button install-app" id="install-app" type="button" aria-label="মোবাইলে অ্যাপ হিসেবে ইনস্টল" title="অ্যাপ ইনস্টল করুন" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4" /><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>
             </button>
             <span class="today-date" id="today-date"></span>
-            <span class="avatar" aria-label="আপনার প্রোফাইল">শি</span>
           </div>
         </header>
         <div id="app-content" class="content-area"></div>
@@ -97,11 +100,15 @@
             কোর্স তৈরি করুন
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
           </button>
-          <p class="privacy-note"><span aria-hidden="true">⌑</span> আপনার কোর্স শুধু এই ব্রাউজারেই সেভ থাকবে।</p>
+          <p class="privacy-note"><span aria-hidden="true">⌑</span> Google দিয়ে সাইন ইন করলে কোর্স আপনার ব্যক্তিগত account-এ online সেভ হবে।</p>
         </form>
       </section>
     </div>
 
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

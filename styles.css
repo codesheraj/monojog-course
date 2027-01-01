@@ -50,6 +50,11 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .breadcrumb { color: #66736a; font-size: 13px; }
 .breadcrumb span { padding: 0 9px; color: #c2c9c3; }
 .topbar-right { display: flex; align-items: center; gap: 18px; }
+.cloud-status { color: #78856f; font-size: 10px; white-space: nowrap; }
+.account-email { max-width: 145px; overflow: hidden; color: #66736a; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.account-email[hidden], .auth-button[hidden] { display: none; }
+.auth-button { min-height: 34px; padding: 0 11px; font-size: 11px; white-space: nowrap; }
+.auth-button:disabled { cursor: wait; opacity: .65; }
 .install-app[hidden] { display: none; }
 .today-date { color: #758178; font-size: 12px; }
 .avatar { display: grid; width: 34px; height: 34px; place-items: center; border: 2px solid #fff; border-radius: 50%; background: #e7ebd9; box-shadow: 0 0 0 1px #dfe4d9; color: #526649; font-size: 12px; font-weight: 600; }
@@ -201,6 +206,9 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   .mobile-menu { display: grid !important; margin-left: -7px; }
   .breadcrumb { flex: 1; margin-left: 7px; font-size: 11px; }
   .topbar-right { gap: 11px; }
+  .cloud-status { display: none; }
+  .account-email { max-width: 75px; font-size: 9px; }
+  .auth-button { min-height: 32px; padding: 0 8px; font-size: 10px; }
   .today-date { display: none; }
   .content-area { padding: 27px 18px 45px; }
   .welcome-row { align-items: flex-start; }

@@ -1,9 +1,10 @@
-const CACHE_NAME = "monojog-app-shell-v5";
+const CACHE_NAME = "monojog-app-shell-v6";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./firebase-config.js",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",

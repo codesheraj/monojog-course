@@ -17,6 +17,10 @@ const formError = document.querySelector("#form-error");
 const breadcrumb = document.querySelector("#breadcrumb");
 const sidebar = document.querySelector("#sidebar");
 const installButton = document.querySelector("#install-app");
+const signInButton = document.querySelector("#sign-in-button");
+const signOutButton = document.querySelector("#sign-out-button");
+const cloudStatus = document.querySelector("#cloud-status");
+const accountEmail = document.querySelector("#account-email");
 
 let courses = loadCourses();
 let activeCourseId = null;
@@ -30,6 +34,13 @@ let pendingResume = null;
 let requestedResumeIndex = null;
 let focusMode = false;
 let installPrompt = null;
+let firebaseAuth = null;
+let firestore = null;
+let currentUser = null;
+let cloudSyncReady = false;
+let cloudSyncTimer = null;
+let pendingCloudCourseIds = new Set();
+let cloudStatusMessage = "এই browser-এ সেভ";
 
 document.querySelector("#today-date").textContent = new Intl.DateTimeFormat("bn-BD", {
   weekday: "long",
@@ -61,13 +72,19 @@ function loadCourses() {
   }
 }
 
-function saveCourses() {
+function saveCourses(courseId = null) {
+  if (courseId) {
+    const changedCourse = courses.find((course) => course.id === courseId);
+    if (changedCourse) changedCourse.updatedAt = Date.now();
+  }
+
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(courses));
   } catch (error) {
     console.error("Could not save courses.", error);
     showToast("কোর্সটি সেভ করা যায়নি। ব্রাউজারের স্টোরেজ পরীক্ষা করুন।");
   }
+  scheduleCloudSave(courseId);
 }
 
 function getPlaylistId(value) {
@@ -217,7 +234,7 @@ function createCourse(event) {
     videoCount: 0,
   };
   courses.unshift(course);
-  saveCourses();
+  saveCourses(course.id);
   closeModal();
   renderDashboard();
   openCourse(course.id);
@@ -379,7 +396,7 @@ function refreshPlaylist() {
     if (course) {
       course.videoCount = ids.length;
       course.completed = course.completed.filter((index) => index >= 0 && index < ids.length);
-      saveCourses();
+      saveCourses(course.id);
     }
     renderLessonList();
     updateCurrentLesson();
@@ -400,7 +417,7 @@ function savePlaybackPosition() {
     videoIndex,
     seconds: Math.floor(seconds),
   };
-  saveCourses();
+  saveCourses(course.id);
 }
 
 function tryResumePlayback() {
@@ -536,7 +553,7 @@ function completeCurrentLesson() {
   const course = courses.find((item) => item.id === activeCourseId);
   if (!course || !playlistVideoIds.length) return;
   if (!course.completed.includes(currentVideoIndex)) course.completed.push(currentVideoIndex);
-  saveCourses();
+  saveCourses(course.id);
   renderLessonList();
   updateCurrentLesson();
 }
@@ -548,6 +565,188 @@ function showToast(message) {
   toast.style.cssText = "position:fixed;z-index:20;right:20px;bottom:20px;max-width:340px;padding:12px 16px;border-radius:9px;background:#24382c;color:#fff;box-shadow:0 8px 30px #0002;font-size:12px";
   document.body.append(toast);
   window.setTimeout(() => toast.remove(), 4200);
+}
+
+function updateAuthControls() {
+  signInButton.hidden = Boolean(currentUser);
+  signOutButton.hidden = !currentUser;
+  signInButton.disabled = !firebaseAuth;
+  accountEmail.hidden = !currentUser;
+  accountEmail.textContent = currentUser ? currentUser.email || "Google account" : "";
+  cloudStatus.textContent = cloudStatusMessage;
+}
+
+function scheduleCloudSave(courseId = null) {
+  if (!currentUser || !cloudSyncReady || !firestore) return;
+  if (courseId) pendingCloudCourseIds.add(courseId);
+  else courses.forEach((course) => pendingCloudCourseIds.add(course.id));
+  if (!pendingCloudCourseIds.size) return;
+  if (cloudSyncTimer !== null) window.clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = window.setTimeout(() => {
+    cloudSyncTimer = null;
+    flushCloudSave();
+  }, 700);
+}
+
+async function flushCloudSave() {
+  if (!currentUser || !cloudSyncReady || !firestore || !pendingCloudCourseIds.size) return;
+  const userId = currentUser.uid;
+  const courseIds = [...pendingCloudCourseIds];
+  pendingCloudCourseIds.clear();
+  const collection = firestore.collection("users").doc(userId).collection("courses");
+  try {
+    await Promise.all(courseIds.map((id) => {
+      const course = courses.find((item) => item.id === id);
+      return course ? collection.doc(course.id).set(course) : Promise.resolve();
+    }));
+    if (currentUser && currentUser.uid === userId) {
+      cloudStatusMessage = "আপনার Gmail-এ online সেভ হচ্ছে";
+      updateAuthControls();
+    }
+  } catch (error) {
+    console.error("Could not sync courses to Firestore.", error);
+    courseIds.forEach((id) => pendingCloudCourseIds.add(id));
+    if (currentUser && currentUser.uid === userId) {
+      cloudStatusMessage = "Online save হয়নি—Firebase settings দেখুন";
+      updateAuthControls();
+      showToast("অনলাইনে সেভ হয়নি। Firestore চালু ও rules ঠিক আছে কি না যাচাই করুন।");
+    }
+  }
+}
+
+function mergeCourseLists(localCourses, cloudCourses) {
+  const mergedByPlaylist = new Map();
+  for (const course of cloudCourses) {
+    if (course && typeof course.id === "string" && typeof course.title === "string" &&
+        typeof course.playlistId === "string" && Array.isArray(course.completed)) {
+      mergedByPlaylist.set(course.playlistId, course);
+    }
+  }
+  for (const localCourse of localCourses) {
+    const cloudCourse = mergedByPlaylist.get(localCourse.playlistId);
+    if (!cloudCourse) {
+      mergedByPlaylist.set(localCourse.playlistId, localCourse);
+      continue;
+    }
+    const localIsNewer = (localCourse.updatedAt || 0) > (cloudCourse.updatedAt || 0);
+    const newestCourse = localIsNewer ? localCourse : cloudCourse;
+    mergedByPlaylist.set(localCourse.playlistId, {
+      ...newestCourse,
+      id: cloudCourse.id,
+      completed: [...new Set([...cloudCourse.completed, ...localCourse.completed])]
+        .filter((index) => Number.isInteger(index) && index >= 0),
+      videoCount: Math.max(cloudCourse.videoCount || 0, localCourse.videoCount || 0),
+      updatedAt: Math.max(cloudCourse.updatedAt || 0, localCourse.updatedAt || 0),
+    });
+  }
+  return [...mergedByPlaylist.values()];
+}
+
+async function handleAuthStateChange(user) {
+  const activePlaylistId = courses.find((course) => course.id === activeCourseId)?.playlistId;
+  if (user && !currentUser) savePlaybackPosition();
+  currentUser = user;
+  cloudSyncReady = false;
+
+  if (!user) {
+    cloudStatusMessage = "এই browser-এ সেভ";
+    pendingCloudCourseIds.clear();
+    updateAuthControls();
+    return;
+  }
+
+  cloudStatusMessage = "আপনার কোর্স online থেকে আনা হচ্ছে...";
+  updateAuthControls();
+  try {
+    const snapshot = await firestore.collection("users").doc(user.uid).collection("courses").get();
+    if (!currentUser || currentUser.uid !== user.uid) return;
+    const cloudCourses = snapshot.docs.map((document) => ({
+      ...document.data(),
+      id: document.id,
+    }));
+    courses = mergeCourseLists(courses, cloudCourses);
+    cloudSyncReady = true;
+    cloudStatusMessage = "Gmail account-এ online sync চালু";
+    saveCourses();
+    if (activePlaylistId) {
+      const activeCourse = courses.find((course) => course.playlistId === activePlaylistId);
+      activeCourseId = activeCourse ? activeCourse.id : null;
+    }
+    if (activeCourseId) {
+      renderLessonList();
+      updateCurrentLesson();
+    } else {
+      renderDashboard();
+    }
+    updateAuthControls();
+    showToast("Gmail account-এর কোর্স ও progress sync হয়েছে।");
+  } catch (error) {
+    console.error("Could not load courses from Firestore.", error);
+    cloudStatusMessage = "Online sync চালু হয়নি—Firebase setup দেখুন";
+    updateAuthControls();
+    showToast("Cloud data লোড হয়নি। Google sign-in ও Firestore settings যাচাই করুন।");
+  }
+}
+
+function initializeFirebase() {
+  const firebase = window.firebase;
+  if (!firebase || !window.MONOJOG_FIREBASE_CONFIG) {
+    console.error("Firebase SDK or web configuration is unavailable.");
+    cloudStatusMessage = "Online sync-এর জন্য internet দরকার";
+    updateAuthControls();
+    return;
+  }
+
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(window.MONOJOG_FIREBASE_CONFIG);
+    firebaseAuth = firebase.auth();
+    firestore = firebase.firestore();
+    firebaseAuth.onAuthStateChanged(handleAuthStateChange, (error) => {
+      console.error("Could not read Firebase sign-in state.", error);
+      cloudStatusMessage = "Gmail sign-in state লোড হয়নি";
+      updateAuthControls();
+      showToast("Firebase sign-in চালু করা যায়নি। আবার পেজ খুলে চেষ্টা করুন।");
+    });
+    updateAuthControls();
+  } catch (error) {
+    console.error("Could not initialize Firebase.", error);
+    cloudStatusMessage = "Firebase setup অসম্পূর্ণ";
+    updateAuthControls();
+    showToast("Firebase চালু করা যায়নি। project settings যাচাই করুন।");
+  }
+}
+
+async function signInWithGoogle() {
+  if (!firebaseAuth) {
+    showToast("Firebase SDK লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করে পেজ reload করুন।");
+    return;
+  }
+  try {
+    await firebaseAuth.signInWithPopup(new window.firebase.auth.GoogleAuthProvider());
+  } catch (error) {
+    console.error("Could not sign in with Google.", error);
+    const message = error.code === "auth/unauthorized-domain"
+      ? "Firebase Authentication-এর Authorized domains-এ codesheraj.github.io যোগ করুন।"
+      : error.code === "auth/operation-not-allowed"
+        ? "Firebase Authentication-এ Google provider চালু করুন।"
+        : "Google sign-in হয়নি। Firebase Authentication settings যাচাই করুন।";
+    showToast(message);
+  }
+}
+
+async function signOutUser() {
+  if (!firebaseAuth) return;
+  if (cloudSyncTimer !== null) {
+    window.clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = null;
+    await flushCloudSave();
+  }
+  try {
+    await firebaseAuth.signOut();
+  } catch (error) {
+    console.error("Could not sign out of Firebase.", error);
+    showToast("Sign out করা যায়নি। আবার চেষ্টা করুন।");
+  }
 }
 
 async function togglePlayerFullscreen() {
@@ -609,6 +808,8 @@ document.addEventListener("click", (event) => {
     updatePlaybackControls();
   }
   if (action === "toggle-fullscreen") togglePlayerFullscreen();
+  if (action === "sign-in") signInWithGoogle();
+  if (action === "sign-out") signOutUser();
   if (action === "toggle-focus") {
     focusMode = !focusMode;
     document.body.classList.toggle("focus-mode", focusMode);
@@ -645,6 +846,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") savePlaybackPosition();
 });
 window.addEventListener("pagehide", savePlaybackPosition);
+window.addEventListener("online", () => scheduleCloudSave());
 document.querySelector("#menu-toggle").addEventListener("click", () => sidebar.classList.toggle("open"));
 document.querySelector(".brand").addEventListener("click", () => {
   activeCourseId = null;
@@ -678,5 +880,5 @@ if ("serviceWorker" in navigator) {
     console.error("Could not register the app service worker.", error);
   });
 }
-
+initializeFirebase();
 renderDashboard();
