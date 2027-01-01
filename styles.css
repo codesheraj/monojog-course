@@ -142,9 +142,13 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .focus-toggle.active { border-color: #b4d0b9; background: #e7f1e8; color: var(--green-dark); }
 .lesson-layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 17px; align-items: start; }
 .player-column { min-width: 0; }
+.player-stage { min-width: 0; }
 .player-frame { position: relative; overflow: hidden; width: 100%; aspect-ratio: 16 / 9; border-radius: 11px; background: #131714; box-shadow: var(--shadow); }
 .player-frame iframe { position: absolute; width: 100%; height: 100%; border: 0; }
 .custom-controls { display: flex; align-items: center; gap: 10px; min-height: 45px; margin-top: 8px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+.player-stage:fullscreen, .player-stage:-webkit-full-screen { display: flex; width: 100vw; height: 100vh; height: 100dvh; flex-direction: column; padding: 12px; background: #090d0a; }
+.player-stage:fullscreen .player-frame, .player-stage:-webkit-full-screen .player-frame { min-height: 0; flex: 1; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+.player-stage:fullscreen .custom-controls, .player-stage:-webkit-full-screen .custom-controls { flex: 0 0 auto; margin-top: 8px; }
 .player-control { display: grid; width: 30px; height: 30px; flex: 0 0 30px; place-items: center; padding: 0; border: 0; border-radius: 7px; background: transparent; color: #54665a; cursor: pointer; }
 .player-control:hover:not(:disabled) { background: var(--green-pale); color: var(--green-dark); }
 .player-control:disabled { color: #bbc3bc; cursor: default; }

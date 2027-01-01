@@ -244,17 +244,22 @@ function openCourse(courseId) {
       </div>
       <div class="lesson-layout">
         <div class="player-column">
-          <div class="player-frame"><div id="youtube-player"></div></div>
-          <div class="custom-controls" role="group" aria-label="ভিডিও নিয়ন্ত্রণ">
-            <button class="player-control" id="playback-toggle" type="button" data-action="toggle-playback" aria-label="ভিডিও চালান" disabled>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7V5Z" /></svg>
-            </button>
-            <span class="playback-time" id="playback-current">0:00</span>
-            <input class="playback-seek" id="playback-seek" type="range" min="0" max="1000" value="0" aria-label="ভিডিওর অবস্থান" disabled />
-            <span class="playback-time" id="playback-duration">0:00</span>
-            <button class="player-control" id="mute-toggle" type="button" data-action="toggle-mute" aria-label="শব্দ বন্ধ করুন" disabled>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z" /><path d="M17 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12" /></svg>
-            </button>
+          <div class="player-stage">
+            <div class="player-frame"><div id="youtube-player"></div></div>
+            <div class="custom-controls" role="group" aria-label="ভিডিও নিয়ন্ত্রণ">
+              <button class="player-control" id="playback-toggle" type="button" data-action="toggle-playback" aria-label="ভিডিও চালান" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7V5Z" /></svg>
+              </button>
+              <span class="playback-time" id="playback-current">0:00</span>
+              <input class="playback-seek" id="playback-seek" type="range" min="0" max="1000" value="0" aria-label="ভিডিওর অবস্থান" disabled />
+              <span class="playback-time" id="playback-duration">0:00</span>
+              <button class="player-control" id="mute-toggle" type="button" data-action="toggle-mute" aria-label="শব্দ বন্ধ করুন" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z" /><path d="M17 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12" /></svg>
+              </button>
+              <button class="player-control" id="fullscreen-toggle" type="button" data-action="toggle-fullscreen" aria-label="ভিডিও fullscreen করুন">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3" /></svg>
+              </button>
+            </div>
           </div>
           <p class="player-error" id="player-error" role="status"></p>
           <div class="lesson-caption">
@@ -545,6 +550,41 @@ function showToast(message) {
   window.setTimeout(() => toast.remove(), 4200);
 }
 
+async function togglePlayerFullscreen() {
+  const stage = document.querySelector(".player-stage");
+  if (!stage) return;
+
+  const fullscreenElement = document.fullscreenElement || document.webkitFullscreenElement;
+  try {
+    if (fullscreenElement === stage) {
+      const exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exitFullscreen) await exitFullscreen.call(document);
+      return;
+    }
+
+    const requestFullscreen = stage.requestFullscreen || stage.webkitRequestFullscreen;
+    if (!requestFullscreen) {
+      showToast("এই browser-এ fullscreen চালু করা যাচ্ছে না।");
+      return;
+    }
+    await requestFullscreen.call(stage);
+  } catch (error) {
+    console.error("Could not change player fullscreen state.", error);
+    showToast("Fullscreen চালু করা যায়নি। আবার চেষ্টা করো।");
+  }
+}
+
+function updateFullscreenControl() {
+  const button = document.querySelector("#fullscreen-toggle");
+  if (!button) return;
+  const stage = document.querySelector(".player-stage");
+  const isFullscreen = Boolean(stage && (document.fullscreenElement === stage || document.webkitFullscreenElement === stage));
+  button.setAttribute("aria-label", isFullscreen ? "Fullscreen বন্ধ করুন" : "ভিডিও fullscreen করুন");
+  button.innerHTML = isFullscreen
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v5H3m13-5v5h5M3 16h5v5m8 0v-5h5" /></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3" /></svg>';
+}
+
 document.addEventListener("click", (event) => {
   const target = event.target.closest("[data-action]");
   if (!target) return;
@@ -568,6 +608,7 @@ document.addEventListener("click", (event) => {
     else player.mute();
     updatePlaybackControls();
   }
+  if (action === "toggle-fullscreen") togglePlayerFullscreen();
   if (action === "toggle-focus") {
     focusMode = !focusMode;
     document.body.classList.toggle("focus-mode", focusMode);
@@ -578,6 +619,8 @@ document.addEventListener("click", (event) => {
   }
 });
 
+document.addEventListener("fullscreenchange", updateFullscreenControl);
+document.addEventListener("webkitfullscreenchange", updateFullscreenControl);
 appContent.addEventListener("change", (event) => {
   if (event.target.id !== "playback-seek" || !playerReady) return;
   const duration = player.getDuration();
