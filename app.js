@@ -262,7 +262,7 @@ function openCourse(courseId) {
         <div class="player-column">
           <div class="player-stage">
             <div class="player-frame">
-              <div id="youtube-player"></div>               <div class="youtube-link-blocker" aria-hidden="true"></div><div class="youtube-controls-blocker" aria-hidden="true"></div>
+              <div id="youtube-player"></div>               <div class="youtube-link-blocker" aria-hidden="true"></div><div class="youtube-controls-blocker" aria-hidden="true"></div><div class="youtube-endscreen-blocker" id="youtube-endscreen-blocker" aria-hidden="true" hidden></div>
               <div class="player-end-overlay" id="player-end-overlay" role="status" hidden>
                 <strong>ভিডিও শেষ</strong>
                 <span>পরের লেসন বেছে নিতে playlist-এর তালিকা ব্যবহার করুন।</span>
@@ -482,7 +482,7 @@ function updatePlaybackControls(state) {
   const duration = player.getDuration();
   const elapsed = player.getCurrentTime();
   const playbackState = Number.isInteger(state) ? state : player.getPlayerState();
-  const isPlaying = playbackState === window.YT.PlayerState.PLAYING;
+  const endScreenBlocker = document.querySelector("#youtube-endscreen-blocker"); if (endScreenBlocker) endScreenBlocker.hidden = playbackState !== window.YT.PlayerState.ENDED && !(duration > 0 && elapsed >= duration - Math.min(20, Math.max(5, duration * 0.1))); const isPlaying = playbackState === window.YT.PlayerState.PLAYING;
   toggle.setAttribute("aria-label", isPlaying ? "ভিডিও থামান" : "ভিডিও চালান");
   toggle.innerHTML = isPlaying
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h3v14H8zm6 0h3v14h-3z" /></svg>'
