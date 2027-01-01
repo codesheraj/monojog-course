@@ -711,9 +711,14 @@ async function handleAuthStateChange(user) {
 
 function initializeFirebase() {
   const firebase = window.firebase;
-  if (!firebase || !window.MONOJOG_FIREBASE_CONFIG) {
-    console.error("Firebase SDK or web configuration is unavailable.");
-    cloudStatusMessage = "Online sync-এর জন্য internet দরকার";
+  if (!window.MONOJOG_FIREBASE_CONFIG) {
+    cloudStatusMessage = "নতুন Firebase config অপেক্ষায়";
+    updateAuthControls();
+    return;
+  }
+  if (!firebase) {
+    console.error("Firebase SDK is unavailable.");
+    cloudStatusMessage = "Firebase SDK লোড হয়নি";
     updateAuthControls();
     return;
   }
