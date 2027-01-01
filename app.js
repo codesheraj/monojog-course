@@ -7,6 +7,7 @@ const playlistInput = document.querySelector("#playlist-url");
 const formError = document.querySelector("#form-error");
 const breadcrumb = document.querySelector("#breadcrumb");
 const sidebar = document.querySelector("#sidebar");
+const installButton = document.querySelector("#install-app");
 
 let courses = loadCourses();
 let activeCourseId = null;
@@ -16,6 +17,7 @@ let playbackTimer = null;
 let currentVideoIndex = 0;
 let playlistVideoIds = [];
 let focusMode = false;
+let installPrompt = null;
 
 document.querySelector("#today-date").textContent = new Intl.DateTimeFormat("bn-BD", {
   weekday: "long",
@@ -499,5 +501,33 @@ document.querySelector(".brand").addEventListener("click", () => {
   activeCourseId = null;
   renderDashboard();
 });
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installPrompt = event;
+  installButton.hidden = false;
+});
+
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  installButton.hidden = true;
+  showToast("মনোযোগ তোমার মোবাইলে ইনস্টল হয়েছে।");
+});
+
+installButton.addEventListener("click", async () => {
+  if (!installPrompt) return;
+  const prompt = installPrompt;
+  installPrompt = null;
+  installButton.hidden = true;
+  await prompt.prompt();
+  const result = await prompt.userChoice;
+  if (result.outcome !== "accepted") installButton.hidden = false;
+});
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch((error) => {
+    console.error("Could not register the app service worker.", error);
+  });
+}
 
 renderDashboard();

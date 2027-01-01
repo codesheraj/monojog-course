@@ -9,6 +9,9 @@
     />
     <meta name="theme-color" content="#f5f6f2" />
     <title>মনোযোগ — নিজের মতো শিখুন</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -59,6 +62,9 @@
           </button>
           <div class="breadcrumb" id="breadcrumb">আমার শেখা <span>/</span> ড্যাশবোর্ড</div>
           <div class="topbar-right">
+            <button class="icon-button install-app" id="install-app" type="button" aria-label="মোবাইলে অ্যাপ হিসেবে ইনস্টল" title="অ্যাপ ইনস্টল করুন" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4" /><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></svg>
+            </button>
             <span class="today-date" id="today-date"></span>
             <span class="avatar" aria-label="আপনার প্রোফাইল">শি</span>
           </div>

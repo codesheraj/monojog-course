@@ -50,6 +50,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .breadcrumb { color: #66736a; font-size: 13px; }
 .breadcrumb span { padding: 0 9px; color: #c2c9c3; }
 .topbar-right { display: flex; align-items: center; gap: 18px; }
+.install-app[hidden] { display: none; }
 .today-date { color: #758178; font-size: 12px; }
 .avatar { display: grid; width: 34px; height: 34px; place-items: center; border: 2px solid #fff; border-radius: 50%; background: #e7ebd9; box-shadow: 0 0 0 1px #dfe4d9; color: #526649; font-size: 12px; font-weight: 600; }
 .content-area { width: min(1140px, 100%); margin: 0 auto; padding: 38px clamp(24px, 5vw, 70px) 60px; }
