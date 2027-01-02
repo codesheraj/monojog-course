@@ -18,7 +18,7 @@
       href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=15" />
+    <link rel="stylesheet" href="styles.css?v=20" />
   </head>
   <body>
     <div class="app-shell">
@@ -86,14 +86,23 @@
         </div>
         <p class="eyebrow">নতুন করে শুরু</p>
         <h2 id="modal-title">একটি কোর্স যোগ করুন</h2>
-        <p class="modal-copy">YouTube playlist-এর লিংক দিন। আমরা সেটিকে আপনার জন্য সাজিয়ে রাখব।</p>
+        <p class="modal-copy">YouTube playlist দিন, অথবা ভিডিও লিংকগুলো সিরিয়াল অনুযায়ী যোগ করুন।</p>
         <form id="course-form">
           <label for="course-title">কোর্সের নাম <span>(ঐচ্ছিক)</span></label>
           <input id="course-title" name="title" type="text" maxlength="70" placeholder="যেমন: Python দিয়ে শুরু" />
-          <label for="playlist-url">YouTube playlist লিংক</label>
+          <label for="course-source">কীভাবে কোর্স বানাবেন?</label>
+          <select id="course-source" name="source">
+            <option value="playlist">একটি YouTube playlist</option>
+            <option value="links">একাধিক লিংক সিরিয়াল কোর্সে</option>
+          </select>
+          <label for="playlist-url" id="playlist-url-label">YouTube playlist লিংক</label>
           <div class="input-wrap">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3A5 5 0 0 0 13 2.93l-1.72 1.72" /><path d="M14 11a5 5 0 0 0-7.07 0l-3 3A5 5 0 0 0 11 21.07l1.72-1.72" /></svg>
-            <input id="playlist-url" name="playlist" type="url" required placeholder="https://www.youtube.com/playlist?list=..." />
+            <input id="playlist-url" name="playlist" type="url" placeholder="https://www.youtube.com/playlist?list=..." />
+          </div>
+          <div id="lesson-links-wrap" hidden>
+            <label for="lesson-links">YouTube video লিংক <span>(প্রতি লাইনে একটি)</span></label>
+            <textarea id="lesson-links" name="lessonLinks" rows="5" placeholder="https://www.youtube.com/watch?v=...&#10;https://youtu.be/...&#10;দেখানোর সিরিয়াল অনুযায়ী লাইনে দিন"></textarea>
           </div>
           <p class="form-error" id="form-error" role="alert"></p>
           <button class="button button-primary button-full" type="submit">
@@ -105,6 +114,20 @@
       </section>
     </div>
 
-    <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>     <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>     <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>     <script>       window.MONOJOG_FIREBASE_CONFIG = {         apiKey: "AIzaSyD6vbAqsy-47V8NVZ5ZQNPJjo0Ws1Dc--Y",         authDomain: "my-course-cfd7d.firebaseapp.com",         projectId: "my-course-cfd7d",         storageBucket: "my-course-cfd7d.firebasestorage.app",         messagingSenderId: "400381257241",         appId: "1:400381257241:web:540f46e42bf9d940b4ac88",         measurementId: "G-V1K8W20QHF",       };     </script>     <script defer src="app.js?v=15"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script>
+      window.MONOJOG_FIREBASE_CONFIG = {
+        apiKey: "AIzaSyD6vbAqsy-47V8NVZ5ZQNPJjo0Ws1Dc--Y",
+        authDomain: "my-course-cfd7d.firebaseapp.com",
+        projectId: "my-course-cfd7d",
+        storageBucket: "my-course-cfd7d.firebasestorage.app",
+        messagingSenderId: "400381257241",
+        appId: "1:400381257241:web:540f46e42bf9d940b4ac88",
+        measurementId: "G-V1K8W20QHF",
+      };
+    </script>
+    <script defer src="app.js?v=20"></script>
   </body>
 </html>

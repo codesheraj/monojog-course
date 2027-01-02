@@ -5,6 +5,10 @@ const modal = document.querySelector("#course-modal");
 const courseForm = document.querySelector("#course-form");
 const titleInput = document.querySelector("#course-title");
 const playlistInput = document.querySelector("#playlist-url");
+const courseSourceInput = document.querySelector("#course-source");
+const lessonLinksInput = document.querySelector("#lesson-links");
+const lessonLinksWrap = document.querySelector("#lesson-links-wrap");
+const playlistUrlLabel = document.querySelector("#playlist-url-label");
 const formError = document.querySelector("#form-error");
 const breadcrumb = document.querySelector("#breadcrumb");
 const sidebar = document.querySelector("#sidebar");
@@ -26,6 +30,7 @@ let pendingResume = null;
 let requestedResumeIndex = null;
 let focusMode = false;
 let installPrompt = null;
+let fullscreenControlsTimer = null;
 let firebaseAuth = null;
 let firestore = null;
 let currentUser = null;
@@ -49,7 +54,7 @@ function loadCourses() {
           typeof course.id === "string" &&
           course.id !== LEGACY_DEFAULT_COURSE_ID &&
           typeof course.title === "string" &&
-          typeof course.playlistId === "string" &&
+          (typeof course.playlistId === "string" || (Array.isArray(course.lessonIds) && course.lessonIds.length)) &&
           Array.isArray(course.completed),
         )
       : [];
@@ -90,6 +95,31 @@ function getPlaylistId(value) {
   } catch {
     return null;
   }
+}
+
+function getYouTubeVideoId(value) {
+  const input = value.trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(input)) return input;
+
+  try {
+    const url = new URL(input);
+    const hostname = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (hostname === "youtu.be") {
+      const videoId = url.pathname.slice(1).split("/")[0];
+      return /^[A-Za-z0-9_-]{11}$/.test(videoId) ? videoId : null;
+    }
+    if (hostname === "youtube.com" || hostname === "m.youtube.com" || hostname === "music.youtube.com") {
+      const videoId = url.searchParams.get("v");
+      if (videoId && /^[A-Za-z0-9_-]{11}$/.test(videoId)) return videoId;
+      const parts = url.pathname.split("/").filter(Boolean);
+      if ((parts[0] === "embed" || parts[0] === "shorts") && /^[A-Za-z0-9_-]{11}$/.test(parts[1] || "")) {
+        return parts[1];
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 function escapeHtml(value) {
@@ -196,6 +226,7 @@ function openModal() {
   }
   modal.hidden = false;
   formError.textContent = "";
+  updateCourseSourceFields();
   titleInput.focus();
 }
 
@@ -203,6 +234,16 @@ function closeModal() {
   modal.hidden = true;
   courseForm.reset();
   formError.textContent = "";
+  updateCourseSourceFields();
+}
+
+function updateCourseSourceFields() {
+  const isLinks = courseSourceInput.value === "links";
+  lessonLinksWrap.hidden = !isLinks;
+  playlistInput.closest(".input-wrap").hidden = isLinks;
+  playlistUrlLabel.hidden = isLinks;
+  playlistInput.required = !isLinks;
+  lessonLinksInput.required = isLinks;
 }
 
 function createCourse(event) {
@@ -212,22 +253,49 @@ function createCourse(event) {
     showToast("Course যোগ করতে Google sign-in ও online sync চালু করুন।");
     return;
   }
-  const playlistId = getPlaylistId(playlistInput.value);
-  if (!playlistId) {
-    formError.textContent = "সঠিক YouTube playlist লিংক দিন। লিংকে list= আইডি থাকতে হবে।";
-    playlistInput.focus();
-    return;
-  }
+  const source = courseSourceInput.value;
+  let playlistId = null;
+  let lessonIds = [];
 
-  if (courses.some((course) => course.playlistId === playlistId)) {
-    formError.textContent = "এই playlist-টি তোমার কোর্সে আগে থেকেই আছে।";
-    playlistInput.focus();
-    return;
+  if (source === "playlist") {
+    playlistId = getPlaylistId(playlistInput.value);
+    if (!playlistId) {
+      formError.textContent = "সঠিক YouTube playlist লিংক দিন। লিংকে list= আইডি থাকতে হবে।";
+      playlistInput.focus();
+      return;
+    }
+    if (courses.some((course) => course.playlistId === playlistId)) {
+      formError.textContent = "এই playlist-টি তোমার কোর্সে আগে থেকেই আছে।";
+      playlistInput.focus();
+      return;
+    }
+  } else {
+    lessonIds = [...new Set(
+      lessonLinksInput.value
+        .split(/\r?\n/)
+        .map((line) => getYouTubeVideoId(line))
+        .filter(Boolean),
+    )];
+    if (lessonIds.length < 2) {
+      formError.textContent = "কমপক্ষে দুইটি সঠিক YouTube video লিংক দিন।";
+      lessonLinksInput.focus();
+      return;
+    }
+    const sameLessonCourse = courses.find((course) =>
+      Array.isArray(course.lessonIds) &&
+      course.lessonIds.join(",") === lessonIds.join(","),
+    );
+    if (sameLessonCourse) {
+      formError.textContent = "এই লিংকগুলোর কোর্সটি আগে থেকেই আছে।";
+      lessonLinksInput.focus();
+      return;
+    }
   }
 
   const course = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     playlistId,
+    lessonIds,
     title: titleInput.value.trim() || "আমার নতুন কোর্স",
     completed: [],
     videoCount: 0,
@@ -262,12 +330,16 @@ function openCourse(courseId) {
         <div class="player-column">
           <div class="player-stage">
             <div class="player-frame">
-              <div id="youtube-player"></div>               <div class="youtube-link-blocker" aria-hidden="true"></div><div class="youtube-controls-blocker" aria-hidden="true"></div><div class="youtube-endscreen-blocker" id="youtube-endscreen-blocker" aria-hidden="true" hidden></div>
+              <div id="youtube-player"></div>
+              <div class="youtube-link-blocker" aria-hidden="true"></div>
+              <div class="youtube-controls-blocker" aria-hidden="true"></div>
+              <div class="youtube-endscreen-blocker" id="youtube-endscreen-blocker" aria-hidden="true" hidden></div>
               <div class="player-end-overlay" id="player-end-overlay" role="status" hidden>
                 <strong>ভিডিও শেষ</strong>
                 <span>পরের লেসন বেছে নিতে playlist-এর তালিকা ব্যবহার করুন।</span>
               </div>
             </div>
+            <div class="fullscreen-reveal-zone" data-action="show-fullscreen-controls" aria-hidden="true"></div>
             <div class="custom-controls" role="group" aria-label="ভিডিও নিয়ন্ত্রণ">
               <button class="player-control" id="playback-toggle" type="button" data-action="toggle-playback" aria-label="ভিডিও চালান" disabled>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7V5Z" /></svg>
@@ -298,7 +370,8 @@ function openCourse(courseId) {
         </aside>
       </div>
     </section>`;
-  loadYouTubePlayer(course.playlistId);
+  loadYouTubePlayer(course);
+    bindFullscreenRevealZone();
 }
 
 function getSavedPlayback(course) {
@@ -316,15 +389,17 @@ function getSavedPlayback(course) {
   return playback;
 }
 
-function loadYouTubePlayer(playlistId) {
+function loadYouTubePlayer(course) {
+  const playlistId = course.playlistId;
+  const lessonIds = Array.isArray(course.lessonIds) ? course.lessonIds : [];
   const initialize = () => {
     if (!window.YT || !window.YT.Player || !document.querySelector("#youtube-player")) return;
     player = new window.YT.Player("youtube-player", {
       width: "100%",
       height: "100%",
       playerVars: {
-        listType: "playlist",
-        list: playlistId,
+        ...(playlistId ? { listType: "playlist", list: playlistId } : {}),
+        ...(lessonIds.length ? { playlist: lessonIds.join(",") } : {}),
         controls: 0,
         rel: 0,
         playsinline: 1,
@@ -336,11 +411,18 @@ function loadYouTubePlayer(playlistId) {
           document.querySelectorAll(".player-control, #playback-seek").forEach((control) => {
             control.disabled = false;
           });
-          event.target.loadPlaylist({
-            list: playlistId,
-            listType: "playlist",
-            index: pendingResume ? pendingResume.videoIndex : 0,
-          });
+          if (lessonIds.length) {
+            event.target.loadPlaylist({
+              playlist: lessonIds,
+              index: pendingResume ? pendingResume.videoIndex : 0,
+            });
+          } else {
+            event.target.loadPlaylist({
+              list: playlistId,
+              listType: "playlist",
+              index: pendingResume ? pendingResume.videoIndex : 0,
+            });
+          }
           window.setTimeout(refreshPlaylist, 900);
           playbackTimer = window.setInterval(updatePlaybackControls, 500);
           playbackSaveTimer = window.setInterval(() => {
@@ -472,6 +554,18 @@ function formatPlayerTime(seconds) {
 
 function updatePlaybackControls(state) {
   if (!playerReady || !player) return;
+  const duration = player.getDuration();
+  const elapsed = player.getCurrentTime();
+  const playbackState = Number.isInteger(state) ? state : player.getPlayerState();
+  const endScreenBlocker = document.querySelector("#youtube-endscreen-blocker");
+  if (endScreenBlocker) {
+    const endScreenLeadTime = Math.min(20, Math.max(5, duration * 0.1));
+    const shouldBlockEndScreen =
+      playbackState === window.YT.PlayerState.ENDED ||
+      (duration > 0 && elapsed >= duration - endScreenLeadTime);
+    endScreenBlocker.hidden = !shouldBlockEndScreen;
+  }
+
   const toggle = document.querySelector("#playback-toggle");
   const currentTime = document.querySelector("#playback-current");
   const durationLabel = document.querySelector("#playback-duration");
@@ -479,10 +573,7 @@ function updatePlaybackControls(state) {
   const muteToggle = document.querySelector("#mute-toggle");
   if (!toggle || !currentTime || !durationLabel || !seek || !muteToggle) return;
 
-  const duration = player.getDuration();
-  const elapsed = player.getCurrentTime();
-  const playbackState = Number.isInteger(state) ? state : player.getPlayerState();
-  const endScreenBlocker = document.querySelector("#youtube-endscreen-blocker"); if (endScreenBlocker) endScreenBlocker.hidden = playbackState !== window.YT.PlayerState.ENDED && !(duration > 0 && elapsed >= duration - Math.min(20, Math.max(5, duration * 0.1))); const isPlaying = playbackState === window.YT.PlayerState.PLAYING;
+  const isPlaying = playbackState === window.YT.PlayerState.PLAYING;
   toggle.setAttribute("aria-label", isPlaying ? "ভিডিও থামান" : "ভিডিও চালান");
   toggle.innerHTML = isPlaying
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h3v14H8zm6 0h3v14h-3z" /></svg>'
@@ -637,19 +728,22 @@ function mergeCourseLists(localCourses, cloudCourses) {
   const mergedByPlaylist = new Map();
   for (const course of cloudCourses) {
     if (course && typeof course.id === "string" && typeof course.title === "string" &&
-        typeof course.playlistId === "string" && Array.isArray(course.completed)) {
-      mergedByPlaylist.set(course.playlistId, course);
+        (typeof course.playlistId === "string" || (Array.isArray(course.lessonIds) && course.lessonIds.length)) &&
+        Array.isArray(course.completed)) {
+      const sourceKey = course.playlistId || `links:${course.lessonIds.join(",")}`;
+      mergedByPlaylist.set(sourceKey, course);
     }
   }
   for (const localCourse of localCourses) {
-    const cloudCourse = mergedByPlaylist.get(localCourse.playlistId);
+    const sourceKey = localCourse.playlistId || `links:${(localCourse.lessonIds || []).join(",")}`;
+    const cloudCourse = mergedByPlaylist.get(sourceKey);
     if (!cloudCourse) {
-      mergedByPlaylist.set(localCourse.playlistId, localCourse);
+      mergedByPlaylist.set(sourceKey, localCourse);
       continue;
     }
     const localIsNewer = (localCourse.updatedAt || 0) > (cloudCourse.updatedAt || 0);
     const newestCourse = localIsNewer ? localCourse : cloudCourse;
-    mergedByPlaylist.set(localCourse.playlistId, {
+    mergedByPlaylist.set(sourceKey, {
       ...newestCourse,
       id: cloudCourse.id,
       completed: [...new Set([...cloudCourse.completed, ...localCourse.completed])]
@@ -662,7 +756,9 @@ function mergeCourseLists(localCourses, cloudCourses) {
 }
 
 async function handleAuthStateChange(user) {
-  const activePlaylistId = courses.find((course) => course.id === activeCourseId)?.playlistId;
+  const activeCourse = courses.find((course) => course.id === activeCourseId);
+  const activePlaylistId = activeCourse?.playlistId;
+  const activeLessonIds = activeCourse?.lessonIds;
   if (user && !currentUser) savePlaybackPosition();
   currentUser = user;
   cloudSyncReady = false;
@@ -689,9 +785,14 @@ async function handleAuthStateChange(user) {
     cloudSyncReady = true;
     cloudStatusMessage = "Gmail account-এ online sync চালু";
     saveCourses();
-    if (activePlaylistId) {
-      const activeCourse = courses.find((course) => course.playlistId === activePlaylistId);
-      activeCourseId = activeCourse ? activeCourse.id : null;
+    if (activePlaylistId || activeLessonIds) {
+      const matchingCourse = courses.find((course) =>
+        activePlaylistId
+          ? course.playlistId === activePlaylistId
+          : Array.isArray(course.lessonIds) &&
+            course.lessonIds.join(",") === activeLessonIds.join(","),
+      );
+      activeCourseId = matchingCourse ? matchingCourse.id : null;
     }
     if (activeCourseId) {
       renderLessonList();
@@ -808,6 +909,39 @@ function updateFullscreenControl() {
   button.innerHTML = isFullscreen
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v5H3m13-5v5h5M3 16h5v5m8 0v-5h5" /></svg>'
     : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3" /></svg>';
+  if (isFullscreen) scheduleFullscreenControlsHide();
+  else {
+    if (fullscreenControlsTimer !== null) window.clearTimeout(fullscreenControlsTimer);
+    fullscreenControlsTimer = null;
+    if (stage) stage.classList.remove("controls-hidden");
+  }
+}
+
+function showFullscreenControls() {
+  const stage = document.querySelector(".player-stage");
+  if (!stage || (document.fullscreenElement !== stage && document.webkitFullscreenElement !== stage)) return;
+  stage.classList.remove("controls-hidden");
+  scheduleFullscreenControlsHide();
+}
+
+function bindFullscreenRevealZone() {
+  const zone = document.querySelector(".fullscreen-reveal-zone");
+  if (!zone) return;
+  zone.addEventListener("pointermove", showFullscreenControls);
+  zone.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    showFullscreenControls();
+  });
+}
+
+function scheduleFullscreenControlsHide() {
+  if (fullscreenControlsTimer !== null) window.clearTimeout(fullscreenControlsTimer);
+  fullscreenControlsTimer = window.setTimeout(() => {
+    const stage = document.querySelector(".player-stage");
+    if (!stage) return;
+    const isFullscreen = Boolean(document.fullscreenElement === stage || document.webkitFullscreenElement === stage);
+    if (isFullscreen) stage.classList.add("controls-hidden");
+  }, 3000);
 }
 
 document.addEventListener("click", (event) => {
@@ -815,6 +949,7 @@ document.addEventListener("click", (event) => {
   if (!target) return;
   event.preventDefault();
   const action = target.dataset.action;
+  if (action === "show-fullscreen-controls") showFullscreenControls();
   if (action === "add-course") openModal();
   if (action === "close-modal") closeModal();
   if (action === "home") {
@@ -848,6 +983,10 @@ document.addEventListener("click", (event) => {
 
 document.addEventListener("fullscreenchange", updateFullscreenControl);
 document.addEventListener("webkitfullscreenchange", updateFullscreenControl);
+document.addEventListener("mousemove", showFullscreenControls);
+document.addEventListener("touchstart", showFullscreenControls, { passive: true });
+document.addEventListener("click", showFullscreenControls);
+document.addEventListener("keydown", showFullscreenControls);
 appContent.addEventListener("change", (event) => {
   if (event.target.id !== "playback-seek" || !playerReady) return;
   const duration = player.getDuration();
@@ -859,6 +998,7 @@ appContent.addEventListener("change", (event) => {
 });
 
 courseForm.addEventListener("submit", createCourse);
+courseSourceInput.addEventListener("change", updateCourseSourceFields);
 modal.addEventListener("click", (event) => {
   if (event.target === modal) closeModal();
 });
